@@ -1,0 +1,8 @@
+adapters:
+  - adapter_id: "gzpyp_01"
+    adapter_name: "广州职业技术大学（强智）"
+    category: "BACHELOR_AND_ASSOCIATE"
+    asset_js_path: "gzpyp.js"
+    import_url: "https://jiaowu.gzpyp.edu.cn/jsxsd/"
+    maintainer: "HHEENNGG"
+    description: "强智教务(2020后,#timetable)。学期列表/开学日期/最大周次从教学周历 jxzl_query 实时拉取，参照官方案例 XJIE_01；支持单双周、多课程单元格、连续节次合并，导入13节作息。"
