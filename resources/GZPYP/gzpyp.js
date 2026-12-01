@@ -167,16 +167,17 @@ function parseTimetableToModel(doc) {
     const rawCourses = [];
     const rows = Array.from(table.querySelectorAll("tr")).filter((r) => r.querySelector("td"));
 
-    rows.forEach((row, rowIndex) => {
+    rows.forEach((row) => {
         const cells = Array.from(row.querySelectorAll("td"));
         // 若首列是“节次标签”行头（无课程且文本形如 第1-2节 / 1-2 / 周一），跳过它
         let offset = 0;
+        let headerText = "";
         if (cells.length) {
             const c0 = cells[0];
             const t0 = (c0.textContent || "").trim();
             const hasCourse0 = c0.querySelector(".kbcontent") || c0.querySelector("font[title]");
             const looksLikeHeader = /第.*节|^\d+\s*[-–]\s*\d+\s*节?$|^[一二三四五六日天]$|^周[一二三四五六日天]$/.test(t0);
-            if (!hasCourse0 && t0 && t0.length <= 12 && looksLikeHeader) offset = 1;
+            if (!hasCourse0 && t0 && t0.length <= 12 && looksLikeHeader) { offset = 1; headerText = t0; }
         }
 
         cells.forEach((cell, i) => {
@@ -210,13 +211,15 @@ function parseTimetableToModel(doc) {
 
                     let sec = parseSections(weekStr);
                     let startSection = sec.startSection, endSection = sec.endSection;
-                    if (!startSection) { // 兜底：按行号推断（每行两大节）
-                        startSection = rowIndex * 2 + 1;
-                        endSection = startSection + 1;
+                    if (!startSection && offset === 1) {
+                        // 节次改读该行行头印刷标签（如“第5-6节”），仍为页面明文数据，不做行号推断
+                        const hm = headerText.match(/(\d+)\s*[-–—]\s*(\d+)/);
+                        if (hm) { startSection = +hm[1]; endSection = +hm[2]; }
                     }
                     const weeks = parseWeeks(weekStr);
 
-                    if (name && startSection > 0) {
+                    // 与官方案例 XJIE_01 同款接收条件：名称、周次文本、节次均来自页面明文
+                    if (name && weekStr && startSection > 0) {
                         rawCourses.push({
                             name: name,
                             teacher: teacher || "未知教师",
