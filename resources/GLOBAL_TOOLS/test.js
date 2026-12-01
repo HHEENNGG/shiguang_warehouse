@@ -76,36 +76,88 @@ function extractName(div) {
     return "";
 }
 
-// 节次合并与去重（同一课程连续节次合并、完全重复合并）
+// 节次与周次合并去重（与官方案例 XJIE_01 完全一致的两阶段合并）
 function mergeAndDistinctCourses(courses) {
-    if (courses.length <= 1) return courses;
-    courses.sort((a, b) =>
-        a.name.localeCompare(b.name) ||
-        a.day - b.day ||
-        a.startSection - b.startSection ||
-        a.weeks.join(",").localeCompare(b.weeks.join(","))
-    );
-    const merged = [];
-    let current = courses[0];
-    for (let i = 1; i < courses.length; i++) {
-        const next = courses[i];
-        const same = current.name === next.name &&
+    if (!Array.isArray(courses) || courses.length <= 1) return courses;
+
+    const list = courses.map(c => ({
+        ...c,
+        name: c.name || '',
+        teacher: c.teacher || '',
+        position: c.position || '',
+        weeks: Array.isArray(c.weeks) ? [...c.weeks].sort((a, b) => a - b) : []
+    }));
+
+    // 阶段 1：合并连续节次与完全重复记录
+    list.sort((a, b) => {
+        return a.name.localeCompare(b.name) ||
+               a.teacher.localeCompare(b.teacher) ||
+               a.position.localeCompare(b.position) ||
+               (a.day || 0) - (b.day || 0) ||
+               a.weeks.join(',').localeCompare(b.weeks.join(',')) ||
+               (a.startSection || 0) - (b.startSection || 0);
+    });
+
+    const step1Merged = [];
+    let current = list[0];
+
+    for (let i = 1; i < list.length; i++) {
+        const next = list[i];
+
+        const isSameCourseAndWeeks =
+            current.name === next.name &&
             current.teacher === next.teacher &&
             current.position === next.position &&
             current.day === next.day &&
-            current.weeks.join(",") === next.weeks.join(",");
-        const continuous = current.endSection + 1 === next.startSection;
-        if (same && continuous) {
+            current.weeks.join(',') === next.weeks.join(',');
+
+        const isContinuous = current.endSection + 1 === next.startSection;
+        const isDuplicate = current.startSection === next.startSection && current.endSection === next.endSection;
+
+        if (isSameCourseAndWeeks && isContinuous) {
             current.endSection = next.endSection;
-        } else if (same && current.startSection === next.startSection && current.endSection === next.endSection) {
+        } else if (isSameCourseAndWeeks && isDuplicate) {
             continue;
         } else {
-            merged.push(current);
+            step1Merged.push(current);
             current = next;
         }
     }
-    merged.push(current);
-    return merged;
+    step1Merged.push(current);
+
+    // 阶段 2：合并同节次的周次
+    step1Merged.sort((a, b) => {
+        return a.name.localeCompare(b.name) ||
+               a.teacher.localeCompare(b.teacher) ||
+               a.position.localeCompare(b.position) ||
+               (a.day || 0) - (b.day || 0) ||
+               (a.startSection || 0) - (b.startSection || 0) ||
+               (a.endSection || 0) - (b.endSection || 0);
+    });
+
+    const step2Merged = [];
+    let cur = step1Merged[0];
+
+    for (let i = 1; i < step1Merged.length; i++) {
+        const nxt = step1Merged[i];
+
+        const isSameCourseAndSection =
+            cur.name === nxt.name &&
+            cur.teacher === nxt.teacher &&
+            cur.position === nxt.position &&
+            cur.day === nxt.day &&
+            cur.startSection === nxt.startSection &&
+            cur.endSection === nxt.endSection;
+
+        if (isSameCourseAndSection) {
+            cur.weeks = Array.from(new Set([...cur.weeks, ...nxt.weeks])).sort((a, b) => a - b);
+        } else {
+            step2Merged.push(cur);
+            cur = nxt;
+        }
+    }
+    step2Merged.push(cur);
+    return step2Merged;
 }
 
 // 核心：把课表 HTML 文档解析为课程数组（结构兜底以本校实测为准）
