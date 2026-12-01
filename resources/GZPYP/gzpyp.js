@@ -233,9 +233,12 @@ async function fetchSemesterList() {
         label: (opt.textContent || "").trim(),
         selected: opt.hasAttribute("selected") || opt.selected
     }));
-    let defaultIndex = allOptions.findIndex((o) => o.selected);
-    if (defaultIndex < 0) defaultIndex = 0;
-    return { list: allOptions, defaultIndex, kbjcmsid, loggedIn };
+    let selectedIndex = allOptions.findIndex((o) => o.selected);
+    if (selectedIndex < 0) selectedIndex = 0;
+    // 以当前选中学期为原点上下各取 3 个（同官方案例 XJIE_01），避免列表过长
+    const start = Math.max(0, selectedIndex - 3);
+    const end = Math.min(allOptions.length, selectedIndex + 4);
+    return { list: allOptions.slice(start, end), defaultIndex: selectedIndex - start, kbjcmsid, loggedIn };
 }
 
 // 开学日期 + 最大周次：教学周历表格（#kbtable 兜底 #timetable/首个 table）
